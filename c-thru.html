@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>C-thru | Pro IDE with Output Panel</title>
+    <link rel="stylesheet" data-name="vs/editor/editor.main" href="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.43.0/min/vs/editor/editor.main.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ═══════════════════════════════════════════════
+           C-thru Pro — Glassmorphism Dark Theme
+           ═══════════════════════════════════════════════ */
+
+        /* ── Design Tokens ── */
+        :root {
+            --bg-base:        #04040a;
+            --bg-panel:       rgba(12, 14, 22, 0.72);
+            --bg-panel-solid: #0c0e16;
+            --bg-card:        rgba(255, 255, 255, 0.04);
+            --bg-card-hover:  rgba(255, 255, 255, 0.07);
+            --glass-blur:     blur(18px);
+            --glass-border:   rgba(255, 255, 255, 0.09);
+            --glass-border-h: rgba(255, 255, 255, 0.18);
+
+            --accent-blue:    #2563eb;
+            --accent-blue-2:  #60a5fa;
+            --accent-teal:    #06b6d4;
+            --accent-green:   #10b981;
+            --accent-red:     #ef4444;
+            --accent-amber:   #f59e0b;
+
+            --text-main:      #f0f4ff;
+            --text-dim:       rgba(240, 244, 255, 0.55);
+            --text-muted:     rgba(240, 244, 255, 0.28);
+
+            --radius-sm:      8px;
+            --radius-md:      12px;
+            --radius-lg:      16px;
+
+            --t:              all 0.3s ease;
+            --t-fast:         all 0.15s ease;
+
+            --neon-glow:      0 0 8px rgba(37,99,235,.5), 0 0 24px rgba(37,99,235,.25), 0 0 48px rgba(37,99,235,.12);
+            --neon-pulse-1:   0 0 6px rgba(37,99,235,.4), 0 0 20px rgba(37,99,235,.2);
+            --neon-pulse-2:   0 0 14px rgba(37,99,235,.8), 0 0 40px rgba(37,99,235,.4), 0 0 70px rgba(37,99,235,.15);
+        }
+
+        /* ── Keyframes ── */
+        @keyframes neonPulse {
+            0%, 100% { box-shadow: var(--neon-pulse-1); border-color: rgba(37,99,235,.55); }
+            50%       { box-shadow: var(--neon-pulse-2); border-color: rgba(96,165,250,.9);  }
+        }
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: translateY(0);    }
+        }
+        @keyframes shimmer {
+            0%   { background-position: -200% 0; }
+            100% { background-position:  200% 0; }
+        }
+        @keyframes tabBounce {
+            0%,100% { transform: translateY(0);  }
+            40%     { transform: translateY(-2px); }
+        }
+
+        /* ── Reset ── */
+        *, *::before, *::after { box-sizing: border-box; }
+
+        /* ── Scrollbars ── */
+        ::-webkit-scrollbar              { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track        { background: rgba(255,255,255,.03); border-radius: 99px; }
+        ::-webkit-scrollbar-thumb        { background: rgba(255,255,255,.12); border-radius: 99px; transition: background .2s; }
+        ::-webkit-scrollbar-thumb:hover  { background: rgba(37,99,235,.55); }
+        ::-webkit-scrollbar-corner       { background: transparent; }
+
+        /* ── Body — radial glow background ── */
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--bg-base);
+            /* Multi-layer radial gradients so glass panes are visible */
+            background-image:
+                radial-gradient(ellipse 80% 60% at 20%  10%, rgba(37, 99,235,.14) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 50% at 80%  80%, rgba( 6,182,212,.10) 0%, transparent 55%),
+                radial-gradient(ellipse 40% 40% at 50%  50%, rgba(139,92,246,.06) 0%, transparent 50%);
+            color: var(--text-main);
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ── Header ── */
+        header {
+            padding: 14px 28px;
+            background: rgba(4, 4, 10, 0.85);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            z-index: 10;
+        }
+        /* subtle bottom glow line on header */
+        header::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(37,99,235,.4), rgba(6,182,212,.3), transparent);
+        }
+
+        /* ── Workspace Grid ── */
+        .main-workspace {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            padding: 14px;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ── Glass Pane ── */
+        .pane {
+            background: var(--bg-panel);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow:
+                0  4px 24px rgba(0,0,0,.4),
+                0  1px  0  rgba(255,255,255,.05) inset,
+                inset 0 0 0 1px rgba(255,255,255,.03);
+            transition: box-shadow .3s ease, border-color .3s ease;
+            animation: fadeSlideUp .4s ease both;
+        }
+        .pane:hover {
+            border-color: var(--glass-border-h);
+            box-shadow:
+                0  6px 32px rgba(0,0,0,.5),
+                0  0   24px rgba(37,99,235,.06),
+                0  1px  0  rgba(255,255,255,.06) inset;
+        }
+
+        /* ── Editor container — DO NOT constrain height ── */
+        #editor-container { flex: 1; min-height: 0; }
+
+        /* ── Pane Header ── */
+        .pane-header {
+            padding: 10px 20px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: rgba(255,255,255,.35);
+            border-bottom: 1px solid var(--glass-border);
+            background: rgba(0,0,0,.18);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        /* ── Buttons ── */
+        .btn-row { display: flex; align-items: center; gap: 10px; }
+
+        .btn-run {
+            position: relative; overflow: hidden;
+            background: linear-gradient(135deg, var(--accent-blue), #1d4ed8);
+            color: #fff;
+            border: none;
+            padding: 8px 22px;
+            border-radius: var(--radius-sm);
+            font-weight: 800;
+            font-size: 13px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: var(--t);
+            box-shadow: 0 0 0 0 rgba(37,99,235,0);
+        }
+        .btn-run::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,.15), transparent);
+            opacity: 0;
+            transition: opacity .25s;
+        }
+        .btn-run:hover:not([disabled]) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(37,99,235,.55), 0 0 0 1px rgba(96,165,250,.3);
+        }
+        .btn-run:hover::before { opacity: 1; }
+        .btn-run:active:not([disabled]) { transform: translateY(0); }
+        .btn-run[disabled] { opacity: .45; cursor: not-allowed; }
+
+        .btn-ghost {
+            background: rgba(255,255,255,.04);
+            color: var(--text-dim);
+            border: 1px solid var(--glass-border);
+            padding: 7px 14px;
+            border-radius: var(--radius-sm);
+            font-weight: 700;
+            font-size: 12px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: var(--t);
+        }
+        .btn-ghost:hover {
+            background: rgba(255,255,255,.08);
+            border-color: var(--glass-border-h);
+            color: var(--text-main);
+            transform: translateY(-1px);
+        }
+        .btn-ghost:active { transform: translateY(0); }
+
+        .status-pill {
+            font-size: 11px;
+            color: var(--text-dim);
+            border: 1px solid var(--glass-border);
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(255,255,255,.03);
+            backdrop-filter: blur(8px);
+            transition: var(--t);
+        }
+
+        /* ── Right pane layout (PRESERVED) ── */
+        .right-stack {
+            display: grid;
+            grid-template-rows: 1fr 220px;
+            gap: 12px;
+            padding: 12px;
+            height: 100%;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        /* ── Inner glass panel ── */
+        .panel {
+            background: rgba(255,255,255,.035);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            box-shadow: 0 2px 16px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.03);
+            transition: var(--t);
+        }
+        .panel:hover { border-color: var(--glass-border-h); }
+
+        .panel-body { padding: 12px; overflow: auto; min-height: 0; }
+
+        /* ── Visual grid & memory (PRESERVED) ── */
+        .visual-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 12px;
+            height: 100%;
+            min-height: 0;
+        }
+        .memory-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 10px;
+        }
+
+        /* ── Memory Cell ── */
+        .mem-cell {
+            background: rgba(255,255,255,.04);
+            border: 1px solid var(--glass-border);
+            padding: 12px;
+            text-align: center;
+            border-radius: var(--radius-sm);
+            cursor: default;
+            transition: var(--t);
+            position: relative;
+            overflow: hidden;
+            animation: popIn .38s cubic-bezier(.34,1.56,.64,1) both;
+        }
+        .mem-cell::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: radial-gradient(circle at 50% 0%, rgba(37,99,235,.12), transparent 65%);
+            opacity: 0;
+            transition: opacity .3s;
+        }
+        .mem-cell:hover {
+            background: var(--bg-card-hover);
+            border-color: rgba(37,99,235,.4);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(0,0,0,.35), 0 0 12px rgba(37,99,235,.15);
+        }
+        .mem-cell:hover::before { opacity: 1; }
+
+        /* ── Active memory cell — neon pulsing ── */
+        .mem-cell.active {
+            border-color: var(--accent-blue-2);
+            animation: neonPulse 2.2s ease-in-out infinite;
+        }
+        .mem-cell.active::before { opacity: 1; }
+
+        /* ── Typography helpers ── */
+        .mono  { font-family: 'Fira Code', monospace; }
+        .k     { color: #9ca3af; }
+        .good  { color: var(--accent-green); }
+        .bad   { color: var(--accent-red); }
+        .blue  { color: var(--accent-blue-2); }
+        .small { font-size: 11px; color: var(--text-dim); }
+        .list  { margin: 0; padding-left: 18px; }
+
+        /* ── Tabs ── */
+        .tabs {
+            display: flex;
+            gap: 6px;
+            padding: 10px;
+            border-bottom: 1px solid var(--glass-border);
+            background: rgba(0,0,0,.2);
+            flex-shrink: 0;
+        }
+        .tab {
+            border: 1px solid transparent;
+            background: rgba(255,255,255,.04);
+            color: var(--text-muted);
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            font-weight: 700;
+            font-size: 11px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: var(--t);
+            position: relative;
+        }
+        .tab:hover {
+            color: var(--text-dim);
+            background: rgba(255,255,255,.07);
+            border-color: var(--glass-border);
+        }
+        .tab[aria-selected="true"] {
+            color: var(--text-main);
+            background: rgba(37,99,235,.12);
+            border-color: rgba(37,99,235,.5);
+            box-shadow: 0 0 0 2px rgba(37,99,235,.12), 0 0 10px rgba(37,99,235,.12);
+            animation: tabBounce .25s ease;
+        }
+
+        /* ── Tab panels ── */
+        .tab-panels   { flex: 1; min-height: 0; }
+        .tab-panel    { display: none; height: 100%; }
+        .tab-panel.active {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            animation: fadeSlideUp .2s ease;
+        }
+
+        /* ── Output screen ── */
+        .screen {
+            flex: 1;
+            padding: 0;
+            overflow: auto;
+            background: rgba(0,0,0,.45);
+            border-top: 1px solid var(--glass-border);
+            font-size: 12.5px;
+            display: flex;
+            flex-direction: column;
+        }
+        .screen-inner {
+            padding: 12px 16px;
+            flex: 1;
+            line-height: 1.7;
+        }
+        .screen pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
+
+        /* output line types */
+        .out-line   { color: #e2e8f0; }
+        .err-line   { color: #f87171; }
+        .warn-line  { color: #fbbf24; }
+        .info-line  { color: rgba(255,255,255,.35); font-style: italic; }
+        .ok-line    { color: #34d399; }
+
+        /* exit code badge */
+        .exit-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-top: 10px;
+        }
+        .exit-badge.ok  { background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.35); color: #34d399; }
+        .exit-badge.bad { background: rgba(239,68,68,.10);  border: 1px solid rgba(239,68,68,.35);  color: #f87171; }
+
+        /* compiler error block */
+        .compiler-block {
+            background: rgba(239,68,68,.06);
+            border: 1px solid rgba(239,68,68,.2);
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+            margin-top: 8px;
+            font-family: 'Fira Code', monospace;
+            font-size: 11.5px;
+            color: #fca5a5;
+            line-height: 1.65;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .compiler-block .err-hdr {
+            color: #f87171;
+            font-weight: 700;
+            font-size: 10px;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* translator card */
+        .trans-section-hdr {
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: rgba(255,255,255,.28);
+            margin: 12px 0 6px;
+        }
+        .trans-card {
+            background: rgba(139,92,246,.06);
+            border: 1px solid rgba(139,92,246,.2);
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+            font-size: 12px;
+            color: #c4b5fd;
+            line-height: 1.65;
+            margin-bottom: 8px;
+        }
+
+        /* ── stdin ── */
+        .stdin {
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid var(--glass-border);
+            background: rgba(255,255,255,.04);
+            color: var(--text-main);
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+            min-height: 70px;
+            outline: none;
+            resize: vertical;
+            font-family: 'Fira Code', monospace;
+            font-size: 12px;
+            transition: var(--t);
+        }
+        .stdin:focus {
+            border-color: rgba(37,99,235,.5);
+            background: rgba(37,99,235,.05);
+            box-shadow: 0 0 0 3px rgba(37,99,235,.1), 0 0 16px rgba(37,99,235,.08);
+        }
+        /* ── Array cell ── */
+        .mem-cell-array {
+            grid-column: 1 / -1;           /* span full grid row */
+            text-align: left;
+            padding: 10px 12px;
+            background: rgba(6,182,212,.05);
+            border-color: rgba(6,182,212,.25);
+        }
+        .mem-cell-array:hover {
+            border-color: rgba(6,182,212,.55);
+            box-shadow: 0 4px 16px rgba(0,0,0,.35), 0 0 14px rgba(6,182,212,.18);
+        }
+        .arr-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .arr-type-badge {
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            color: var(--accent-teal);
+            background: rgba(6,182,212,.12);
+            border: 1px solid rgba(6,182,212,.25);
+            border-radius: 4px;
+            padding: 1px 6px;
+        }
+        .arr-name {
+            font-weight: 800;
+            font-size: 13px;
+            color: var(--text-main);
+        }
+        .arr-size-badge {
+            font-size: 9px;
+            color: var(--text-muted);
+            margin-left: auto;
+        }
+        .arr-row {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+        .arr-slot {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 38px;
+            background: rgba(255,255,255,.04);
+            border: 1px solid rgba(6,182,212,.2);
+            border-radius: 5px;
+            padding: 4px 6px;
+            transition: var(--t);
+            cursor: default;
+        }
+        .arr-slot:hover {
+            background: rgba(6,182,212,.1);
+            border-color: rgba(6,182,212,.5);
+            transform: translateY(-2px);
+        }
+        .arr-slot-val {
+            font-family: 'Fira Code', monospace;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+        .arr-slot-idx {
+            font-size: 8px;
+            color: rgba(6,182,212,.7);
+            margin-top: 2px;
+        }
+        .arr-ellipsis {
+            align-self: center;
+            font-size: 16px;
+            color: var(--text-muted);
+            padding: 0 4px;
+        }
+        .arr-line {
+            font-size: 9px;
+            color: var(--text-muted);
+            margin-top: 6px;
+        }
+
+        /* ── Pointer cell ── */
+        .mem-cell-ptr {
+            background: rgba(139,92,246,.06);
+            border-color: rgba(139,92,246,.28);
+        }
+        .mem-cell-ptr:hover {
+            border-color: rgba(139,92,246,.6);
+            box-shadow: 0 4px 16px rgba(0,0,0,.35), 0 0 14px rgba(139,92,246,.2);
+        }
+        .ptr-type-badge {
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            color: #a78bfa;
+            background: rgba(139,92,246,.12);
+            border: 1px solid rgba(139,92,246,.25);
+            border-radius: 4px;
+            padding: 1px 6px;
+            display: inline-block;
+            margin-bottom: 4px;
+        }
+        .ptr-name {
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--text-main);
+            margin-bottom: 6px;
+        }
+        .ptr-arrow-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            justify-content: center;
+            font-family: 'Fira Code', monospace;
+        }
+        .ptr-arrow {
+            font-size: 18px;
+            color: #a78bfa;
+            line-height: 1;
+        }
+        .ptr-target {
+            font-size: 12px;
+            font-weight: 700;
+            color: #c4b5fd;
+            background: rgba(139,92,246,.12);
+            border: 1px solid rgba(139,92,246,.3);
+            border-radius: 4px;
+            padding: 2px 8px;
+        }
+        .ptr-raw {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 5px;
+            font-family: 'Fira Code', monospace;
+        }
+        .ptr-null {
+            color: var(--accent-red);
+            font-weight: 700;
+        }
+        .stdin::placeholder { color: var(--text-muted); }
+
+        /* ── popIn keyframe for memory cells ── */
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(.8) translateY(8px); }
+            to   { opacity: 1; transform: scale(1) translateY(0);    }
+        }
+
+        /* ── Safety Warnings ── */
+        #safety-warnings {
+            display: none;
+            margin-bottom: 10px;
+        }
+        .warn-banner {
+            background: rgba(245,158,11,.08);
+            border: 1px solid rgba(245,158,11,.35);
+            border-radius: var(--radius-sm);
+            padding: 7px 10px;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            animation: fadeSlideUp .25s ease both;
+        }
+        .warn-icon {
+            font-size: 13px;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+        .warn-text {
+            font-size: 11px;
+            color: rgba(245,158,11,.9);
+            line-height: 1.5;
+        }
+        .warn-title {
+            font-weight: 800;
+            font-size: 11px;
+            color: #fbbf24;
+            display: block;
+            margin-bottom: 1px;
+        }
+
+        /* ── Simulate Steps button state ── */
+        #btn-simulate.simulating {
+            background: rgba(16,185,129,.15);
+            border-color: rgba(16,185,129,.5);
+            color: #34d399;
+        }
+        .sim-line-highlight {
+            background: rgba(16,185,129,.12) !important;
+            border-left: 2px solid #10b981 !important;
+        }
+
+        /* ── Log Book ── */
+        .logbook-empty {
+            text-align: center;
+            padding: 24px 12px;
+            color: rgba(255,255,255,.25);
+            font-size: 12px;
+        }
+        .log-entry {
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-sm);
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            background: rgba(255,255,255,.03);
+            animation: fadeSlideUp .2s ease both;
+        }
+        .log-entry-ts {
+            font-size: 9px;
+            color: rgba(255,255,255,.28);
+            letter-spacing: .04em;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+        .log-entry-err {
+            font-size: 11px;
+            color: #fca5a5;
+            font-family: 'Fira Code', monospace;
+            white-space: pre-wrap;
+            word-break: break-all;
+            margin-bottom: 4px;
+        }
+        .log-entry-hint {
+            font-size: 11px;
+            color: #c4b5fd;
+            border-top: 1px solid var(--glass-border);
+            padding-top: 4px;
+            margin-top: 4px;
+        }
+        .log-clear-btn {
+            width: 100%;
+            margin-top: 4px;
+            padding: 6px;
+            background: rgba(239,68,68,.07);
+            border: 1px solid rgba(239,68,68,.2);
+            border-radius: var(--radius-sm);
+            color: #f87171;
+            font-size: 11px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: var(--t);
+        }
+        .log-clear-btn:hover { background: rgba(239,68,68,.14); }
+        .tab-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px; height: 16px;
+            border-radius: 999px;
+            background: rgba(239,68,68,.7);
+            color: #fff;
+            font-size: 8px;
+            font-weight: 800;
+            margin-left: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="font-weight: 800; font-size: 1.3rem;">C-thru <span style="color:var(--accent-blue)">Engine</span></div>
+    <div class="btn-row">
+        <span id="status" class="status-pill">Idle</span>
+        <button id="btn-run" class="btn-run" onclick="runProject()">&#9654; Run</button>
+        <button id="btn-simulate" class="btn-ghost" onclick="simulateSteps()">&#9654;&#9654; Simulate Steps</button>
+        <button class="btn-ghost" onclick="formatC()">&#x2194; Format</button>
+    </div>
+</header>
+
+<main class="main-workspace">
+    <section class="pane">
+        <div class="pane-header">
+            <span>SOURCE EDITOR (C)</span>
+            <span class="small">Online compile & run</span>
+        </div>
+        <div id="editor-container"></div>
+        <div style="padding: 12px; border-top: 1px solid var(--border); background: rgba(0,0,0,0.22);">
+            <div style="display:flex; justify-content: space-between; align-items:center; margin-bottom: 8px;">
+                <div class="small"><span class="blue">stdin</span> (optional)</div>
+                <div class="small">Tip: use `printf` to see output</div>
+            </div>
+            <textarea id="stdin" class="stdin mono" placeholder="Input for your program (stdin)..."></textarea>
+        </div>
+    </section>
+
+    <section class="pane">
+        <div class="pane-header">
+            <span>VISUALIZATION + OUTPUT</span>
+            <span class="small">Variables • Structure • Errors</span>
+        </div>
+
+        <div class="right-stack">
+            <div class="panel">
+                <div class="pane-header" style="border-bottom: 1px solid var(--border);">
+                    <span>VISUALIZATION PANEL</span>
+                    <span class="small">Best-effort static analysis</span>
+                </div>
+                <div class="panel-body">
+                    <div class="visual-grid">
+                        <div>
+                            <div class="small" style="margin-bottom: 8px;"><span class="blue">Memory view</span> (detected variables)</div>
+                            <div id="safety-warnings"></div>
+                            <div id="memory-display" class="memory-grid"></div>
+                        </div>
+                        <div>
+                            <div class="small" style="margin-bottom: 8px;"><span class="blue">Code map</span> (detected functions)</div>
+                            <div id="codemap" class="mono" style="font-size: 12px; color: #d1d5db;"></div>
+                            <div style="height: 10px;"></div>
+                            <div class="small" style="margin-bottom: 8px;"><span class="blue">Flow hints</span> (simple patterns)</div>
+                            <div id="flowhints" class="mono" style="font-size: 12px; color: #d1d5db;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="tabs" role="tablist" aria-label="Output tabs">
+                    <button class="tab" role="tab" aria-selected="true"  id="tabbtn-output"     onclick="selectTab('output')">Output</button>
+                    <button class="tab" role="tab" aria-selected="false" id="tabbtn-errors"     onclick="selectTab('errors')">Errors <span id="err-badge" class="tab-badge" style="display:none"></span></button>
+                    <button class="tab" role="tab" aria-selected="false" id="tabbtn-translator" onclick="selectTab('translator')">Translator</button>
+                    <button class="tab" role="tab" aria-selected="false" id="tabbtn-logbook"   onclick="selectTab('logbook')">Log Book <span id="log-badge" class="tab-badge" style="background:rgba(139,92,246,.7);display:none"></span></button>
+                </div>
+                <div class="tab-panels">
+                    <div id="tab-output" class="tab-panel active" role="tabpanel">
+                        <div id="output-screen" class="screen mono"><div class="screen-inner"><span class="info-line">Ready. Press Run ▶</span></div></div>
+                    </div>
+                    <div id="tab-errors" class="tab-panel" role="tabpanel">
+                        <div id="error-screen" class="screen mono"><div class="screen-inner"><span class="ok-line">✓ No errors.</span></div></div>
+                    </div>
+                    <div id="tab-translator" class="tab-panel" role="tabpanel">
+                        <div id="translator-screen" class="screen"><div class="screen-inner"><span class="info-line">Errors will be translated here after running.</span></div></div>
+                    </div>
+                    <div id="tab-logbook" class="tab-panel" role="tabpanel">
+                        <div id="logbook-screen" class="screen"><div class="screen-inner logbook-empty">📓 No mistakes logged yet.<br>Every compile error is saved here automatically.</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.43.0/min/vs/loader.min.js"></script>
+<script>
+    let editor;
+    let runAbortController = null;
+
+    require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.43.0/min/vs' }});
+    require(['vs/editor/editor.main'], function() {
+        editor = monaco.editor.create(document.getElementById('editor-container'), {
+            value: '#include <stdio.h>\n\n// Fibonacci Series\nint main() {\n    int n = 10;\n    int a = 0, b = 1, next;\n\n    printf("Fibonacci Series (first %d terms):\\n", n);\n\n    for (int i = 1; i <= n; i++) {\n        printf("%d ", a);\n        next = a + b;\n        a = b;\n        b = next;\n    }\n\n    printf("\\n");\n    return 0;\n}',
+            language: 'c',
+            theme: 'vs-dark',
+            automaticLayout: true,
+            fontSize: 14,
+            minimap: { enabled: false }
+        });
+
+        editor.onDidChangeModelContent(() => {
+            refreshVisualization();
+            analyzeCodeSafety();
+        });
+        refreshVisualization();
+        analyzeCodeSafety();
+    });
+
+    function setStatus(text) {
+        document.getElementById('status').textContent = text;
+    }
+
+    function escapeHtml(s) {
+        return String(s)
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#039;');
+    }
+
+    function selectTab(name) {
+        const names = ['output', 'errors', 'translator', 'logbook'];
+        for (const n of names) {
+            const btn   = document.getElementById(`tabbtn-${n}`);
+            const panel = document.getElementById(`tab-${n}`);
+            if (!btn || !panel) continue;
+            const active = n === name;
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            panel.classList.toggle('active', active);
+        }
+    }
+
+    function stripCommentsAndStrings(code) {
+        // Good enough for visualization + flow hints (not a full C lexer).
+        let out = '';
+        let i = 0;
+        let mode = 'code'; // code | line | block | squote | dquote
+        while (i < code.length) {
+            const c = code[i];
+            const n = code[i + 1];
+            if (mode === 'code') {
+                if (c === '/' && n === '/') { mode = 'line'; out += '  '; i += 2; continue; }
+                if (c === '/' && n === '*') { mode = 'block'; out += '  '; i += 2; continue; }
+                if (c === '"') { mode = 'dquote'; out += ' '; i++; continue; }
+                if (c === "'") { mode = 'squote'; out += ' '; i++; continue; }
+                out += c;
+                i++;
+                continue;
+            }
+            if (mode === 'line') {
+                if (c === '\n') { mode = 'code'; out += '\n'; } else { out += ' '; }
+                i++;
+                continue;
+            }
+            if (mode === 'block') {
+                if (c === '*' && n === '/') { mode = 'code'; out += '  '; i += 2; } else { out += (c === '\n' ? '\n' : ' '); i++; }
+                continue;
+            }
+            if (mode === 'dquote') {
+                if (c === '\\') { out += '  '; i += 2; continue; }
+                if (c === '"') { mode = 'code'; out += ' '; i++; continue; }
+                out += (c === '\n' ? '\n' : ' ');
+                i++;
+                continue;
+            }
+            if (mode === 'squote') {
+                if (c === '\\') { out += '  '; i += 2; continue; }
+                if (c === "'") { mode = 'code'; out += ' '; i++; continue; }
+                out += (c === '\n' ? '\n' : ' ');
+                i++;
+                continue;
+            }
+        }
+        return out;
+    }
+
+    function refreshVisualization() {
+        if (!editor) return;
+        const code  = editor.getValue();
+        const clean = stripCommentsAndStrings(code);
+        const lines = clean.split('\n');
+
+        // ── Regex patterns ────────────────────────────────────────────
+        // 1. Array with initializer:  int arr[5] = {1, 2, 3};
+        // 2. Array without init:      int arr[5];
+        // 3. Pointer with assignment: int *p = &a;  or  int *p = NULL;
+        // 4. Scalar declaration:      int x = 5;
+        // 5. Scalar reassignment:     x = 10;
+
+        const reArray    = /^\s*(?:const\s+)?(int|long|short|float|double|char)\s+([A-Za-z_]\w*)\s*\[(\d*)\]\s*(?:=\s*\{([^}]*)\})?\s*;/;
+        const rePointer  = /^\s*(?:const\s+)?(int|long|short|float|double|char)\s+\*\s*([A-Za-z_]\w*)\s*(?:=\s*([^;]+))?\s*;/;
+        const reScalar   = /^\s*(?:const\s+)?(int|long|short|float|double|char)\s+([A-Za-z_]\w*)\s*(?:=\s*([^;]+))?\s*;/;
+        const reAssign   = /^\s*([A-Za-z_]\w*)\s*=\s*([^;]+)\s*;/;
+        const rePtrAssign= /^\s*\*\s*([A-Za-z_]\w*)\s*=\s*([^;]+)\s*;/;   // *p = value;
+
+        // Map preserves insertion order (= declaration order)
+        const vars = new Map(); // name → { kind:'scalar'|'array'|'pointer', type, value, size?, elems?[], target?, line }
+
+        for (let idx = 0; idx < lines.length; idx++) {
+            const ln = lines[idx];
+
+            // — Array —
+            const da = ln.match(reArray);
+            if (da) {
+                const [, type, name, sizeStr, initStr] = da;
+                const size   = sizeStr ? parseInt(sizeStr, 10) : null;
+                const elems  = initStr
+                    ? initStr.split(',').map(s => s.trim()).filter(Boolean)
+                    : [];
+                vars.set(name, { kind: 'array', type, size, elems, line: idx + 1 });
+                continue;
+            }
+
+            // — Pointer —
+            const dp = ln.match(rePointer);
+            if (dp) {
+                const [, type, name, rawVal] = dp;
+                const val = (rawVal || '').trim();
+                // Extract pointed-to variable: &varName
+                const targetMatch = val.match(/^&\s*([A-Za-z_]\w*)/);
+                const target = targetMatch ? targetMatch[1] : null;
+                const isNull = /^NULL$/i.test(val) || val === '0';
+                vars.set(name, { kind: 'pointer', type, rawVal: val || 'unset', target, isNull, line: idx + 1 });
+                continue;
+            }
+
+            // — Scalar —
+            const ds = ln.match(reScalar);
+            if (ds) {
+                const [, type, name, rawVal] = ds;
+                vars.set(name, { kind: 'scalar', type, value: (rawVal || '(uninit)').trim(), line: idx + 1 });
+                continue;
+            }
+
+            // — Scalar reassignment —
+            const ra = ln.match(reAssign);
+            if (ra && vars.has(ra[1])) {
+                const entry = vars.get(ra[1]);
+                if (entry.kind === 'scalar') {
+                    vars.set(ra[1], { ...entry, value: ra[2].trim(), line: idx + 1 });
+                }
+            }
+
+            // — Pointer target reassignment: p = &b; —
+            const rpa = ln.match(/^\s*([A-Za-z_]\w*)\s*=\s*&\s*([A-Za-z_]\w*)\s*;/);
+            if (rpa && vars.has(rpa[1])) {
+                const entry = vars.get(rpa[1]);
+                if (entry.kind === 'pointer') {
+                    vars.set(rpa[1], { ...entry, target: rpa[2], rawVal: `&${rpa[2]}`, isNull: false, line: idx + 1 });
+                }
+            }
+        }
+
+        // ── Render ────────────────────────────────────────────────────
+        const grid = document.getElementById('memory-display');
+        grid.innerHTML = '';
+
+        let cellIdx = 0; // for staggered animation
+        if (vars.size === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'mono';
+            empty.style.cssText = 'color:rgba(255,255,255,.5);font-size:12px;grid-column:1/-1;padding:8px 0;';
+            empty.textContent = 'No variables detected yet. Try: int x = 5;';
+            grid.appendChild(empty);
+        } else {
+            for (const [name, info] of vars.entries()) {
+                if (info.kind === 'array') {
+                    grid.appendChild(renderArrayCell(name, info));
+                } else if (info.kind === 'pointer') {
+                    grid.appendChild(renderPointerCell(name, info));
+                } else {
+                    grid.appendChild(renderScalarCell(name, info));
+                }
+                // staggered popIn delay — ripple effect as cells enter
+                grid.lastElementChild.style.animationDelay = `${cellIdx * 0.06}s`;
+                cellIdx++;
+            }
+        }
+
+        // ── Code map (functions) ─────────────────────────────────────
+        const fnRe = /^\s*(?:static\s+)?(?:unsigned\s+|signed\s+)?(?:void|int|long|short|float|double|char)\s+([A-Za-z_]\w*)\s*\(([^;]*?)\)\s*\{/;
+        const fns  = [];
+        for (let i = 0; i < lines.length; i++) {
+            const m = lines[i].match(fnRe);
+            if (m) fns.push({ name: m[1], sig: `${m[1]}(${m[2].trim()})`, line: i + 1 });
+        }
+        const codemap = document.getElementById('codemap');
+        codemap.innerHTML = fns.length === 0
+            ? `<span class="k">No functions detected.</span>`
+            : fns.map(f => `• <span class="blue">${escapeHtml(f.name)}</span> <span class="k">line ${f.line}</span><br><span class="k">${escapeHtml(f.sig)}</span>`).join('<br>');
+
+        // ── Flow hints ────────────────────────────────────────────────
+        const hints = [];
+        if (/\bfor\s*\(/.test(clean))                                              hints.push('🔁 for-loop detected');
+        if (/\bwhile\s*\(/.test(clean))                                            hints.push('🔄 while-loop detected');
+        if (/\bdo\s*\{/.test(clean) && /\}\s*while\s*\(/.test(clean))             hints.push('🔃 do-while loop detected');
+        if (/\bif\s*\(/.test(clean))                                               hints.push('🔀 if-statement detected');
+        if (/\bswitch\s*\(/.test(clean))                                           hints.push('🔀 switch-statement detected');
+        if (/\bmalloc\s*\(|\bcalloc\s*\(|\brealloc\s*\(/.test(clean))             hints.push('🧠 heap allocation (malloc/calloc/realloc)');
+        if (/\bfree\s*\(/.test(clean))                                             hints.push('🗑️ free() — memory released');
+        if (/\bprintf\s*\(/.test(clean))                                           hints.push('📤 printf() output');
+        if (/\bscanf\s*\(/.test(clean))                                            hints.push('📥 scanf() input');
+        if (vars.size > 0 && [...vars.values()].some(v => v.kind === 'pointer'))   hints.push('📌 pointer(s) in scope');
+        if (vars.size > 0 && [...vars.values()].some(v => v.kind === 'array'))     hints.push('📦 array(s) in scope');
+
+        const flow = document.getElementById('flowhints');
+        flow.innerHTML = hints.length === 0
+            ? `<span class="k">No flow hints yet.</span>`
+            : `<ul class="list">${hints.map(h => `<li>${escapeHtml(h)}</li>`).join('')}</ul>`;
+    }
+
+    /* ── Cell renderers ─────────────────────────────────────────────── */
+
+    function renderScalarCell(name, info) {
+        const cell = document.createElement('div');
+        cell.className = 'mem-cell';
+        const addr = fakeAddr();
+        cell.innerHTML = `
+            <div style="font-size:9px;color:var(--accent-blue-2);font-weight:700;text-transform:uppercase;letter-spacing:.06em">${escapeHtml(info.type)}</div>
+            <div style="font-size:13px;font-weight:800;margin:5px 0 3px">${escapeHtml(name)}</div>
+            <div style="font-weight:800;font-size:1.1rem;font-family:'Fira Code',monospace">${escapeHtml(info.value)}</div>
+            <div style="font-size:9px;color:var(--accent-blue);margin-top:5px;font-family:'Fira Code',monospace">${addr}</div>
+            <div style="font-size:9px;color:rgba(255,255,255,.3);margin-top:2px">line ${info.line}</div>
+        `;
+        return cell;
+    }
+
+    function renderArrayCell(name, info) {
+        const cell = document.createElement('div');
+        cell.className = 'mem-cell mem-cell-array';
+
+        const displaySize = info.size ?? info.elems.length;
+        const MAX_VISIBLE  = 10;
+        const elems = info.elems.length > 0
+            ? info.elems
+            : Array.from({ length: displaySize || 4 }, () => '?');
+
+        const slotHTML = elems.slice(0, MAX_VISIBLE).map((val, i) =>
+            `<div class="arr-slot" title="${escapeHtml(name)}[${i}]">
+                <span class="arr-slot-val">${escapeHtml(val)}</span>
+                <span class="arr-slot-idx">[${i}]</span>
+            </div>`
+        ).join('');
+
+        const ellipsis = elems.length > MAX_VISIBLE
+            ? `<span class="arr-ellipsis" title="${elems.length - MAX_VISIBLE} more elements…">…</span>`
+            : '';
+
+        cell.innerHTML = `
+            <div class="arr-header">
+                <span class="arr-type-badge">${escapeHtml(info.type)} [ ]</span>
+                <span class="arr-name">${escapeHtml(name)}</span>
+                <span class="arr-size-badge">${displaySize ? displaySize + ' element' + (displaySize !== 1 ? 's' : '') : 'unknown size'} &nbsp;·&nbsp; line ${info.line}</span>
+            </div>
+            <div class="arr-row">${slotHTML}${ellipsis}</div>
+            ${elems.length === 0 ? '<div class="arr-line" style="color:rgba(255,255,255,.3);margin-top:6px">No initializer — values are uninitialized</div>' : ''}
+        `;
+        return cell;
+    }
+
+    function renderPointerCell(name, info) {
+        const cell = document.createElement('div');
+        cell.className = 'mem-cell mem-cell-ptr';
+        const addr = fakeAddr();
+
+        let arrowBlock;
+        if (info.isNull) {
+            arrowBlock = `
+                <div class="ptr-arrow-row">
+                    <span class="ptr-arrow">→</span>
+                    <span class="ptr-null">NULL</span>
+                </div>
+                <div class="ptr-raw">dangling / unset pointer</div>`;
+        } else if (info.target) {
+            arrowBlock = `
+                <div class="ptr-arrow-row">
+                    <span class="ptr-arrow">→</span>
+                    <span class="ptr-target">${escapeHtml(info.target)}</span>
+                </div>
+                <div class="ptr-raw">${escapeHtml(info.rawVal)}</div>`;
+        } else {
+            arrowBlock = `
+                <div class="ptr-arrow-row">
+                    <span class="ptr-arrow">→</span>
+                    <span class="ptr-raw">${escapeHtml(info.rawVal || 'unset')}</span>
+                </div>`;
+        }
+
+        cell.innerHTML = `
+            <span class="ptr-type-badge">${escapeHtml(info.type)} *</span>
+            <div class="ptr-name">${escapeHtml(name)}</div>
+            ${arrowBlock}
+            <div style="font-size:9px;color:var(--accent-purple,#8b5cf6);margin-top:6px;font-family:'Fira Code',monospace">${addr}</div>
+            <div style="font-size:9px;color:rgba(255,255,255,.3);margin-top:2px">line ${info.line}</div>
+        `;
+        return cell;
+    }
+
+    // Deterministic-ish fake stack address so the display doesn't flicker on every keystroke.
+    const _addrCache = new Map();
+    let _addrCounter  = 0;
+    function fakeAddr() {
+        // Return a stable address — we just need a new one per cell render call.
+        const base = 0x7ffc0000 + (_addrCounter++ % 512) * 4;
+        return '0x' + base.toString(16).toUpperCase();
+    }
+
+    async function runProject() {
+        if (!editor) return;
+
+        const btn    = document.getElementById('btn-run');
+        const output = document.getElementById('output-screen');
+        const err    = document.getElementById('error-screen');
+        const trans  = document.getElementById('translator-screen');
+        const stdin  = document.getElementById('stdin').value ?? '';
+        const code   = editor.getValue();
+
+        refreshVisualization();
+        selectTab('output');
+
+        if (runAbortController) runAbortController.abort();
+        runAbortController = new AbortController();
+
+        btn.disabled = true;
+        setStatus('Running…');
+        _addrCounter = 0; // reset fake addresses
+
+        const loading = (el, msg) => {
+            el.innerHTML = `<div class="screen-inner"><span class="info-line">${msg}</span></div>`;
+        };
+        loading(output, '&#9654; Compiling and running…');
+        loading(err,    'Waiting for compiler output…');
+        loading(trans,  'Waiting for errors…');
+
+        try {
+            // ─ Wandbox API (free, no key, GCC latest) ─────────────────────
+            const payload = {
+                compiler: 'gcc-13.2.0',   // stable release — gcc-head can be unavailable
+                code, stdin,
+                options: '-Wall',          // -Wextra removed to reduce noise for beginners
+                'compiler-option-raw': '-std=c17',
+                save: false
+            };
+
+            const res = await fetch('https://wandbox.org/api/compile.json', {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify(payload),
+                signal:  runAbortController.signal
+            });
+
+            if (!res.ok) throw new Error(`Wandbox HTTP ${res.status} ${res.statusText}`);
+
+            const data = await res.json();
+            const exitCode = data.status ?? '?';
+            const progOut  = (data.program_output  || '').trimEnd();
+            const progErr  = (data.program_error   || '').trimEnd();
+            // compiler_message = combined compiler stdout+stderr (most reliable field)
+            const compOut  = (data.compiler_message || data.compiler_output || data.compiler_error || '').trimEnd();
+            const success  = String(exitCode) === '0';
+
+            // ─ Output tab ────────────────────────────────────────────────────────
+            const outLines = progOut
+                ? progOut.split('\n').map(l => `<div class="out-line">${escapeHtml(l)}</div>`).join('')
+                : `<div class="info-line">(no stdout)</div>`;
+            const exitBadge = `<div><span class="exit-badge ${success ? 'ok' : 'bad'}">
+                ${success ? '&#10003;' : '&#10007;'} EXIT ${escapeHtml(String(exitCode))}
+            </span></div>`;
+            output.innerHTML = `<div class="screen-inner mono">${outLines}${exitBadge}</div>`;
+
+            // ─ Classify output: hasError only when 'error:' appears, not just warnings ─
+            const allOut    = [compOut, progErr].filter(Boolean).join('\n');
+            const hasError  = /error:/i.test(allOut) || (!success && !compOut && !progOut);
+            const hasOutput = Boolean(compOut || progErr); // warnings count as output
+
+            // ─ Error badge: only real errors, not warnings ────────────────
+            const errBadge = document.getElementById('err-badge');
+            if (hasError) {
+                const errCount = (allOut.match(/error:/gi) || []).length || 1;
+                errBadge.textContent = errCount;
+                errBadge.style.display = 'inline-flex';
+            } else {
+                errBadge.style.display = 'none';
+            }
+
+            // ─ Errors tab ────────────────────────────────────────────────
+            let errHTML = '';
+            if (compOut) {
+                // Color-code each line: red for error, amber for warning, grey for note
+                const compLines = compOut.split('\n')
+                    .map(l => `<div class="${l.match(/error:/i)?'err-line':l.match(/warning:/i)?'warn-line':'info-line'}">${escapeHtml(l)}</div>`).join('');
+                const hdr = hasError
+                    ? '<div class="err-hdr">&#9888; Compiler Errors</div>'
+                    : '<div class="err-hdr" style="color:#fbbf24">&#9888; Compiler Warnings (code may still run)</div>';
+                errHTML += `<div class="compiler-block">${hdr}${compLines}</div>`;
+            }
+            if (progErr) {
+                errHTML += `<div class="compiler-block" style="border-color:rgba(245,158,11,.3);background:rgba(245,158,11,.05);color:#fde68a;"><div class="err-hdr" style="color:#fbbf24">&#9632; Runtime</div>${escapeHtml(progErr)}</div>`;
+            }
+            err.innerHTML = errHTML
+                ? `<div class="screen-inner">${errHTML}</div>`
+                : `<div class="screen-inner"><span class="ok-line">&#10003; No errors.</span></div>`;
+
+            // ─ Translator tab ────────────────────────────────────────────
+            if (!hasError) {
+                trans.innerHTML = `<div class="screen-inner"><span class="ok-line" style="font-size:13px">&#10003; Code ran successfully!</span>${hasOutput?'<div class="info-line" style="margin-top:6px">Some warnings above — these don\'t stop the code from running.</div>':''}</div>`;
+            } else {
+                const translation = translateErrors(allOut);
+                const techLines = allOut.split('\n')
+                    .map(l => `<div class="${l.match(/error:/i)?'err-line':l.match(/warning:/i)?'warn-line':'info-line'}">${escapeHtml(l)}</div>`).join('');
+                trans.innerHTML = `<div class="screen-inner">
+                    <div class="trans-section-hdr">&#128295; Technical</div>
+                    <div class="compiler-block">${techLines}</div>
+                    <div class="trans-section-hdr">&#128172; Plain English</div>
+                    <div class="trans-card">${escapeHtml(translation).replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>')}</div>
+                </div>`;
+                // Only switch to Errors tab and log when there are REAL errors
+                selectTab('errors');
+                logBookAdd(allOut, translation);
+            }
+
+            setStatus(success ? 'Done \u2713' : (hasError ? 'Error' : 'Done \u2713'));
+
+        } catch (e) {
+            if (e?.name === 'AbortError') {
+                output.innerHTML = `<div class="screen-inner"><span class="info-line">Cancelled.</span></div>`;
+                setStatus('Cancelled');
+                return;
+            }
+            const msg = e?.message ?? String(e);
+            output.innerHTML = `<div class="screen-inner"><span class="err-line">&#10007; ${escapeHtml(msg)}</span></div>`;
+            err.innerHTML    = output.innerHTML;
+            trans.innerHTML  = `<div class="screen-inner">
+                <div class="trans-section-hdr">What happened?</div>
+                <div class="trans-card">Could not reach <strong>wandbox.org</strong>.<br><br>
+                • No internet connection<br>
+                • Wandbox is temporarily down<br>
+                • Browser blocking cross-origin requests</div>
+            </div>`;
+            setStatus('Error');
+            selectTab('errors');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    // ── Log Book (localStorage) ───────────────────────────────────────────────
+    const LB_KEY = 'cthru_logbook';
+
+    function logBookLoad() {
+        try { return JSON.parse(localStorage.getItem(LB_KEY) || '[]'); }
+        catch { return []; }
+    }
+    function logBookSave(entries) {
+        localStorage.setItem(LB_KEY, JSON.stringify(entries.slice(0, 50)));
+    }
+    function logBookAdd(errRaw, translation) {
+        const entries = logBookLoad();
+        entries.unshift({
+            id: Date.now(),
+            ts: new Date().toLocaleString(),
+            code: (editor ? editor.getValue() : '').slice(0, 500),
+            err: errRaw.slice(0, 600),
+            hint: translation.slice(0, 300)
+        });
+        logBookSave(entries);
+        renderLogBook();
+    }
+    function renderLogBook() {
+        const entries = logBookLoad();
+        const screen  = document.getElementById('logbook-screen');
+        const badge   = document.getElementById('log-badge');
+        badge.textContent = entries.length;
+        badge.style.display = entries.length ? 'inline-flex' : 'none';
+        if (!entries.length) {
+            screen.innerHTML = '<div class="screen-inner logbook-empty">📓 No mistakes logged yet.<br>Every compile error is saved here automatically.</div>';
+            return;
+        }
+        const rows = entries.map((e, i) => `
+            <div class="log-entry" style="animation-delay:${i*0.04}s">
+                <div class="log-entry-ts">
+                    <span>${escapeHtml(e.ts)}</span>
+                    <button onclick="logBookDelete(${e.id})" style="background:none;border:none;color:rgba(255,255,255,.3);cursor:pointer;font-size:11px">&#10005;</button>
+                </div>
+                <div class="log-entry-err">${escapeHtml(e.err.split('\n').slice(0,4).join('\n'))}</div>
+                ${e.hint ? `<div class="log-entry-hint">&#128172; ${escapeHtml(e.hint.split('\n')[0])}</div>` : ''}
+            </div>`).join('');
+        screen.innerHTML = `<div class="screen-inner">${rows}
+            <button class="log-clear-btn" onclick="logBookClear()">&#128465; Clear all (${entries.length})</button>
+        </div>`;
+    }
+    function logBookDelete(id) {
+        logBookSave(logBookLoad().filter(e => e.id !== id));
+        renderLogBook();
+    }
+    function logBookClear() {
+        logBookSave([]);
+        renderLogBook();
+    }
+    // Render on load
+    document.addEventListener('DOMContentLoaded', renderLogBook);
+
+    function translateErrors(stderr) {
+        const s = (stderr || '').trim();
+        if (!s) return '';
+
+        const rules = [
+            {
+                re: /fatal error: ([^:]+): No such file or directory/,
+                explain: (m) => `The compiler cannot find the header file ${m[1]}. If it's a standard header, check the spelling (example: <stdio.h>). If it's your own file, make sure it exists and the name matches.`
+            },
+            {
+                re: /error: expected (.+?) before (.+?)/,
+                explain: (m) => `There is a syntax problem. The compiler expected ${m[1]} but instead saw ${m[2]}. This often happens due to a missing semicolon, a missing closing bracket/parenthesis, or writing code in the wrong place.`
+            },
+            {
+                re: /error: expected ';'/,
+                explain: () => `You likely forgot a semicolon at the end of a statement (for example after a variable declaration or assignment).`
+            },
+            {
+                re: /error: '([^']+)' undeclared/,
+                explain: (m) => `You used ${m[1]} but never declared it. Declare it first (example: int ${m[1]};) or check if the name is misspelled.`
+            },
+            {
+                re: /warning: implicit declaration of function '([^']+)'/,
+                explain: (m) => `You called the function ${m[1]} without a declaration. Usually this means you're missing the required #include header, or the function name is misspelled.`
+            },
+            {
+                re: /undefined reference to `([^']+)'/,
+                explain: (m) => `The code compiled, but linking failed because the function ${m[1]} was never provided. You might have declared a function but not implemented it, or you need to link a library.`
+            },
+            {
+                re: /error: incompatible type for argument (\d+) of '([^']+)'/,
+                explain: (m) => `You passed the wrong type as argument #${m[1]} to ${m[2]}. Check what types the function expects (for printf, make sure the format specifiers match the variable types).`
+            },
+            {
+                re: /segmentation fault|SIGSEGV/i,
+                explain: () => `Your program tried to access memory it shouldn't. Common causes are using an uninitialized pointer, indexing past the end of an array, or using freed memory.`
+            },
+            {
+                re: /floating point exception|SIGFPE/i,
+                explain: () => `Your program did an invalid math operation (often division by zero). Check your arithmetic and validate inputs.`
+            },
+            {
+                re: /runtime error/i,
+                explain: () => `Your program crashed while running. Check array bounds, pointers, and ensure inputs are handled correctly.`
+            }
+        ];
+
+        const matches = [];
+        for (const r of rules) {
+            const m = s.match(r.re);
+            if (m) matches.push(r.explain(m));
+        }
+        if (matches.length) {
+            return matches.join('\n\n') + '\n\nIf you want, paste the code + the error and I can give a line-by-line fix.';
+        }
+
+        return `I couldn't confidently match this to a known compiler error pattern.\n\nWhat it generally means: something in your code doesn't match C syntax or types.\n\nTry: look at the first "error:" line, fix that first, then re-run (later errors are often caused by the first one).`;
+    }
+
+    function formatC() {
+        if (!editor) return;
+        // Minimal formatter (safe-ish): normalize indentation based on braces.
+        const raw = editor.getValue().replaceAll('\r\n', '\n');
+        const lines = raw.split('\n');
+        let indent = 0;
+        const out = [];
+        for (const line of lines) {
+            const trimmed = line.trim();
+            if (trimmed.startsWith('}')) indent = Math.max(0, indent - 1);
+            const pad = '    '.repeat(indent);
+            out.push(trimmed ? pad + trimmed : '');
+            if (trimmed.endsWith('{')) indent += 1;
+        }
+        editor.setValue(out.join('\n'));
+        refreshVisualization();
+    }
+
+    // ── analyzeCodeSafety ────────────────────────────────────────────────────
+    // Scans stripped code for common beginner mistakes and shows inline warnings.
+    function analyzeCodeSafety() {
+        if (!editor) return;
+        const code  = editor.getValue();
+        const clean = stripCommentsAndStrings(code);
+        const warnings = [];
+
+        // 1. Missing & in scanf — e.g. scanf("%d", a) but not scanf("%d", &a)
+        //    Matches: scanf( ... , varName ) where varName is NOT preceded by &
+        const scanfRe = /scanf\s*\([^)]*,([^)]+)\)/g;
+        let sm;
+        while ((sm = scanfRe.exec(clean)) !== null) {
+            const args = sm[1];
+            // Split by comma to get individual arguments
+            args.split(',').forEach(arg => {
+                const a = arg.trim();
+                // Flag if arg looks like a plain identifier (no & prefix, no array index)
+                if (/^[A-Za-z_]\w*$/.test(a)) {
+                    warnings.push({
+                        icon: '⚠️',
+                        title: 'Missing & in scanf()',
+                        msg: `<code>${escapeHtml(a)}</code> should be <code>&amp;${escapeHtml(a)}</code> — scanf() needs the <em>address</em> of the variable, not its value. Without &amp; your program will likely crash.`
+                    });
+                }
+            });
+        }
+
+        // 2. Infinite loop — while(1) or for(;;) with no break inside
+        //    Simple check: find the construct, then look for 'break' within a reasonable window.
+        const infinitePatterns = [
+            { re: /\bwhile\s*\(\s*1\s*\)/, label: 'while(1)' },
+            { re: /\bfor\s*\(\s*;\s*;\s*\)/, label: 'for(;;)' },
+        ];
+        for (const pat of infinitePatterns) {
+            const match = pat.re.exec(clean);
+            if (match) {
+                // Grab the next 300 chars after the match to look for a break
+                const after = clean.slice(match.index, match.index + 300);
+                if (!/\bbreak\b/.test(after)) {
+                    warnings.push({
+                        icon: '🔁',
+                        title: `Infinite loop: ${pat.label}`,
+                        msg: `No <code>break</code> statement was found inside this loop. Without a way to exit, your program will run forever and become unresponsive. Add a <code>break</code> or a conditional exit.`
+                    });
+                }
+            }
+        }
+
+        // 3. Division by zero literal — e.g.  a / 0  or  x % 0
+        if (/[/%]\s*0(?!\.)(?!x)(?!\d)/.test(clean)) {
+            warnings.push({
+                icon: '💥',
+                title: 'Division by zero',
+                msg: `Your code contains a division or modulo by the literal <code>0</code> (e.g. <code>x / 0</code>). This causes a crash (Floating Point Exception / SIGFPE) at runtime.`
+            });
+        }
+
+        // Render
+        const box = document.getElementById('safety-warnings');
+        if (warnings.length === 0) {
+            box.style.display = 'none';
+            box.innerHTML = '';
+            return;
+        }
+        box.style.display = 'block';
+        box.innerHTML = warnings.map((w, i) => `
+            <div class="warn-banner" style="animation-delay:${i * 0.07}s">
+                <span class="warn-icon">${w.icon}</span>
+                <div class="warn-text">
+                    <span class="warn-title">${w.title}</span>
+                    ${w.msg}
+                </div>
+            </div>`).join('');
+    }
+
+    // ── simulateSteps ────────────────────────────────────────────────────────
+    // Visually steps through lines inside main() one by one using Monaco decorations.
+    let _simRunning = false;
+    async function simulateSteps() {
+        if (!editor || _simRunning) return;
+
+        const btn = document.getElementById('btn-simulate');
+        const code  = editor.getValue();
+        const lines = code.split('\n');
+
+        // Find line range of main() — from 'int main' to the matching closing brace
+        let mainStart = -1, mainEnd = -1;
+        let depth = 0;
+        for (let i = 0; i < lines.length; i++) {
+            if (mainStart === -1 && /\bmain\s*\(/.test(lines[i])) {
+                mainStart = i;
+            }
+            if (mainStart !== -1) {
+                for (const ch of lines[i]) {
+                    if (ch === '{') depth++;
+                    if (ch === '}') { depth--; if (depth === 0) { mainEnd = i; break; } }
+                }
+            }
+            if (mainEnd !== -1) break;
+        }
+
+        // Fall back to whole file if main() not found
+        const start = mainStart !== -1 ? mainStart : 0;
+        const end   = mainEnd   !== -1 ? mainEnd   : lines.length - 1;
+
+        // Collect non-blank lines in range
+        const stepLines = [];
+        for (let i = start; i <= end; i++) {
+            if (lines[i].trim().length > 0) stepLines.push(i + 1); // Monaco is 1-indexed
+        }
+
+        _simRunning = true;
+        btn.classList.add('simulating');
+        btn.textContent = '⏳ Stepping…';
+        setStatus('Simulating…');
+
+        let decorations = [];
+        for (const lineNum of stepLines) {
+            if (!_simRunning) break;
+            // Apply highlight decoration to current line
+            decorations = editor.deltaDecorations(decorations, [{
+                range: new monaco.Range(lineNum, 1, lineNum, 1),
+                options: {
+                    isWholeLine: true,
+                    className: '',   // use inline styles via afterContentClassName trick
+                    inlineClassName: '',
+                    // Use linesDecorationsClassName for gutter dot + overviewRulerColor
+                    linesDecorationsClassName: 'sim-gutter',
+                    overviewRulerColor: 'rgba(16,185,129,.7)',
+                    overviewRulerLane: 1,
+                    // Full-line background via the glyphMargin workaround
+                    marginClassName: 'sim-margin',
+                    // Easiest cross-version approach: custom class on the whole line
+                    className: 'sim-line-highlight',
+                }
+            }]);
+            editor.revealLineInCenter(lineNum);
+            await new Promise(r => setTimeout(r, 500));
+        }
+
+        // Clear decorations
+        decorations = editor.deltaDecorations(decorations, []);
+        _simRunning = false;
+        btn.classList.remove('simulating');
+        btn.textContent = '\u25b6\u25b6 Simulate Steps';
+        setStatus('Done');
+    }
+</script>
+</body>
+</html>
